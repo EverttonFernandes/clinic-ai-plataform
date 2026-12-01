@@ -46,7 +46,42 @@ def workflow_matches(run, expected_path, event, pr_number):
     return bool(reference) and reference in allowed
 
 
-def validate_runs(payload, head, required, event="push", pr_number=None):
+def pr_head_check_runs(repository, number, head):
+    """Bind runs to the requested PR's last commit when REST loses associations."""
+    owner, name = repository.split("/")
+    query = """query($owner:String!, $name:String!, $number:Int!) {
+      repository(owner:$owner, name:$name) { pullRequest(number:$number) {
+        number headRefOid commits(last:1) { nodes { commit {
+          oid statusCheckRollup { contexts(first:100) {
+            pageInfo { hasNextPage }
+            nodes { ... on CheckRun { checkSuite { workflowRun { databaseId } } } }
+          } }
+        } } }
+      } }
+    }"""
+    output = subprocess.check_output([
+        "gh", "api", "graphql", "-f", "query=" + query, "-f", "owner=" + owner,
+        "-f", "name=" + name, "-F", "number=" + str(number)], text=True, timeout=45)
+    payload = json.loads(output)
+    if payload.get("errors"):
+        raise ValueError("PR check association query was incomplete")
+    pr = payload["data"]["repository"]["pullRequest"]
+    commits = pr["commits"]["nodes"]
+    if (pr["number"] != number or pr["headRefOid"] != head or len(commits) != 1
+            or commits[0]["commit"]["oid"] != head):
+        raise ValueError("PR checks do not belong to the verified PR and HEAD")
+    rollup = commits[0]["commit"].get("statusCheckRollup")
+    if not rollup:
+        raise ValueError("PR HEAD has no checks")
+    contexts = rollup["contexts"]
+    if contexts["pageInfo"]["hasNextPage"] is not False:
+        raise ValueError("PR checks are paginated; complete association is required")
+    return {run["databaseId"] for node in contexts["nodes"]
+            if (suite := node.get("checkSuite")) and (run := suite.get("workflowRun"))
+            and type(run.get("databaseId")) is int and run["databaseId"] > 0}
+
+
+def validate_runs(payload, head, required, event="push", pr_number=None, *, pr_run_ids=(), branch=None):
     if payload.get("total_count", 0) >= 100:
         raise ValueError("Too many workflow runs; cannot establish complete CI evidence")
     latest = {}
@@ -54,8 +89,11 @@ def validate_runs(payload, head, required, event="push", pr_number=None):
         if run.get("event") != event:
             continue
         if event == "pull_request":
+            associations = run.get("pull_requests", [])
+            linked_check = (not associations and run["id"] in pr_run_ids
+                            and run.get("head_sha") == head and run.get("head_branch") == branch)
             if not any(pr.get("number") == pr_number and pr.get("head", {}).get("sha") == head
-                       for pr in run.get("pull_requests", [])):
+                       for pr in associations) and not linked_check:
                 continue
         elif run.get("head_sha") != head:
             continue
@@ -122,7 +160,12 @@ def collect(plan, mode):
         raise ValueError("PR does not match the verified story revision/base/repository")
     # PR runs can test a synthetic merge SHA; bind them through pull_requests.head.sha.
     pr_runs = api(repository, "actions/runs", {"event": "pull_request", "branch": branch, "per_page": 100})
-    workflows = validate_runs(pr_runs, head, settings["required_workflows"], "pull_request", pr["number"])
+    pr_run_ids = ()
+    if any(run.get("event") == "pull_request" and not run.get("pull_requests")
+           for run in pr_runs.get("workflow_runs", [])):
+        pr_run_ids = pr_head_check_runs(repository, pr["number"], head)
+    workflows = validate_runs(pr_runs, head, settings["required_workflows"], "pull_request", pr["number"],
+                              pr_run_ids=pr_run_ids, branch=branch)
     if mode == "pr":
         return {"kind": "pr", "head_sha": head, "branch": branch, "repository": repository,
                 "number": pr["number"], "url": pr["html_url"], "workflows": workflows}

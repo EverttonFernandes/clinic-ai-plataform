@@ -45,7 +45,7 @@ ou execução de todo o backlog. Preparação documental não inicia CT-001.
    `finish`; reconciliar Done no Kanban. Merge pelo login configurado é o sinal verificável
    de aceite. Isso não exige uma aprovação formal do próprio autor na interface do GitHub.
 
-CI verde é evidência do SHA, não garantia de ausência de defeitos. O coletor usa apenas GETs
-da API do GitHub; falta de autenticação/run/merge fica PENDING. Identidade de modelo e uso
+CI verde é evidência do SHA, não garantia de ausência de defeitos. O coletor usa somente
+leituras da API do GitHub (REST GET e query GraphQL, sem mutations); falta de autenticação/run/merge fica PENDING. Identidade de modelo e uso
 humano da conta são cooperantes: metadata local e token compartilhado não autenticam pessoas.
 Proteções remotas e controle de credenciais são complementares, não configurados por esta regra.
