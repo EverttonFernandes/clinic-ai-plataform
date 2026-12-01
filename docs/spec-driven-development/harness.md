@@ -84,7 +84,10 @@ python3 -B scripts/harness_completion.py check docs/tasks/CT-001/plano.md --stag
 
 Os gates ci/pr_ci/human_review precisam declarar exatamente o coletor `scripts/pr_evidence.py`
 com plano e modo ci/pr/merged; um `echo green` não serve. O coletor usa Git/`gh api` somente
-com GET, sem criar PR, aprovar, fazer merge ou alterar configurações remotas.
+para leitura (REST GET e query GraphQL, sem mutations), sem criar PR, aprovar, fazer merge
+ou alterar configurações remotas. Quando a associação REST do run fica vazia após merge,
+confirma o run nos checks do último commit do PR via GraphQL, exigindo PR/SHA/branch
+corretos e consulta completa; evento, workflow e resultado continuam validados na REST.
 Falta de workflow/run, erro, cancelamento, skipped, execução pendente ou outro SHA impedem PASS.
 Reexecução falha substitui verde antigo. Novo commit exige nova CI antes do PR.
 

@@ -103,7 +103,7 @@ class StoryLifecycleTests(unittest.TestCase):
         fake_gh.write_text("#!" + sys.executable + "\n"
                            "import json, os, sys\n"
                            "from pathlib import Path\n"
-                           "endpoint=sys.argv[-1].split('?')[0]\n"
+                           "endpoint='graphql' if sys.argv[2] == 'graphql' else sys.argv[-1].split('?')[0]\n"
                            "payload=json.loads(Path(os.environ['GH_FIXTURE']).read_text())\n"
                            "print(json.dumps(payload[endpoint]))\n")
         fake_gh.chmod(0o700)
@@ -170,6 +170,65 @@ class StoryLifecycleTests(unittest.TestCase):
         self.assertFalse(report["completion_allowed"])
         self.assertNotEqual(self.fixture.check()[0].returncode, 0)
         self.assertNotEqual(self.gate("human_review").returncode, 0)
+
+    def merged_pr_without_rest_associations(self):
+        self.assertEqual(self.gate("ci").returncode, 0)
+        self.pr_runs()
+        self.pr.update(merged=True, merged_at="2026-10-16T12:00:00Z", merge_commit_sha="b" * 40,
+                       merged_by={"login": "EverttonFernandes"})
+        runs = self.payload["repos/fixture/clinica/actions/runs"]["workflow_runs"]
+        for run in runs:
+            if run["event"] == "pull_request":
+                run["pull_requests"] = []
+        contexts = {"pageInfo": {"hasNextPage": False}, "nodes": [
+            {"checkSuite": {"workflowRun": {"databaseId": run["id"]}}} for run in runs]}
+        self.graphql_pr = {"number": 1, "headRefOid": self.head, "commits": {"nodes": [
+            {"commit": {"oid": self.head, "statusCheckRollup": {"contexts": contexts}}}]}}
+        self.payload["graphql"] = {"data": {"repository": {"pullRequest": self.graphql_pr}}}
+        self.save_github()
+        return runs, contexts
+
+    def test_merged_pr_checks_restore_missing_rest_association(self):
+        self.merged_pr_without_rest_associations()
+        result = self.gate("pr_ci")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.gate("human_review").returncode, 0)
+
+    def test_fallback_rejects_mismatched_or_incomplete_pr_checks(self):
+        for mismatch in ("number", "head", "commit", "pagination", "missing_run", "errors"):
+            with self.subTest(mismatch=mismatch):
+                runs, contexts = self.merged_pr_without_rest_associations()
+                if mismatch == "number":
+                    self.graphql_pr["number"] = 2
+                elif mismatch == "head":
+                    self.graphql_pr["headRefOid"] = "c" * 40
+                elif mismatch == "commit":
+                    self.graphql_pr["commits"]["nodes"][0]["commit"]["oid"] = "c" * 40
+                elif mismatch == "pagination":
+                    contexts["pageInfo"]["hasNextPage"] = True
+                elif mismatch == "missing_run":
+                    contexts["nodes"] = []
+                else:
+                    self.payload["graphql"]["errors"] = [{"message": "incomplete"}]
+                self.save_github()
+                self.assertNotEqual(self.gate("pr_ci").returncode, 0)
+                # Restore fixture for the next subtest without accumulating runs.
+                self.payload["repos/fixture/clinica/actions/runs"]["workflow_runs"] = runs[:2]
+                self.save_github()
+
+    def test_fallback_never_overrides_explicit_association_or_run_identity(self):
+        changes = ({"pull_requests": [{"number": 2, "head": {"sha": "unused"}}]},
+                   {"head_sha": "c" * 40}, {"head_branch": "other"},
+                   {"conclusion": "failure"}, {"event": "workflow_dispatch"},
+                   {"path": ".github/workflows/other.yml"})
+        for change in changes:
+            with self.subTest(change=change):
+                runs, _ = self.merged_pr_without_rest_associations()
+                runs[2].update(change)
+                self.save_github()
+                self.assertNotEqual(self.gate("pr_ci").returncode, 0)
+                self.payload["repos/fixture/clinica/actions/runs"]["workflow_runs"] = runs[:2]
+                self.save_github()
 
     def test_exact_revision_merged_by_user_allows_done_but_other_actor_does_not(self):
         self.assertEqual(self.gate("ci").returncode, 0)
