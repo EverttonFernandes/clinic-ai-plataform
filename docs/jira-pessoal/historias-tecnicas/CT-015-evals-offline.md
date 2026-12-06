@@ -24,6 +24,8 @@ Criar critérios de qualidade antes de conectar modelos reais ou habilitar fallb
 - [ ] Aplicar o [protocolo mínimo do produto](../../spec-driven-development/testes.md#protocolo-mínimo-de-avaliação-do-produto): casos ligados a requisitos/BDD, conjunto de aceitação separado do ajuste, múltiplos turnos/esclarecimento/confirmação, fontes esperadas e ações proibidas. Separar retrieval, geração com contexto fixo e jornada completa, com rubricas por dimensão.
 - [ ] Validar avaliadores com TDD e saídas controladas corretas/incorretas; critérios críticos não são compensados por média. Relatório distingue qualidade, indisponibilidade, não executado e custo incerto. Versionar rubrica/modelo do judge quando usado e tratar instruções nos dados como não confiáveis.
 - [ ] Incluir, se D-19 tiver experimento, conjunto rotulado separado para cache exato versus semântico: equivalências legítimas, políticas divergentes A1/A2/B1, permissão revogada e respostas obsoletas. Relatar false hits/false misses, custo e latência líquidos com baseline exato; qualquer vazamento ou resposta indevida reprova a promoção, sem compensação por média.
+- [ ] Rotular pares de alta similaridade com intenções/condições diferentes (negação, especialidade, profissional, prazo e clínica) e pares equivalentes com redações diferentes. Se avaliar cache semântico, calibrar métrica/threshold no conjunto de ajuste e testar no conjunto de aceitação separado; distância favorável sozinha não valida equivalência. Registrar também saída desabilitada quando D-19 não for aprovada.
+- [ ] Comparar por tarefa de negócio concluída: sucesso, tokens/chamadas, custo total incluindo embedding e latência por rota. Falhas, bloqueios e custo incerto permanecem no denominador/relatório próprio; ganho médio não compensa false hit crítico nem queda de qualidade.
 
 ## Cenários BDD de aceitação
 
@@ -61,6 +63,11 @@ Funcionalidade: Dataset e pipeline de evals offline
     Dado que um candidato do cache tem alta similaridade mas fonte ou escopo divergente
     Quando o avaliador compara resposta, autorização e versão com o caso rotulado
     Então marca false hit crítico e reprova a política apesar de eventual redução de custo
+
+  Cenário: Similaridade sem equivalência de intenção
+    Dado que duas perguntas sintéticas têm vetor próximo mas diferem na negação ou condição de cancelamento
+    Quando o avaliador confronta o candidato com a intenção e os fatos rotulados
+    Então não o classifica como resposta reutilizável só pela distância e registra a falha por caso
 ```
 
 ## Validação e conclusão

@@ -22,8 +22,11 @@ Evitar novas chamadas de IA em respostas reutilizáveis sem misturar pacientes/c
 - [ ] Hit não preenche state perdido nem recupera intenção/confirmação expirada; expiração/invalidação do cache não apaga state válido ou controles de consumo.
 - [ ] Definir elegibilidade e fingerprint por classe de resposta no backend: mesmo conteúdo público da clínica pode ser compartilhado entre papéis autorizados; conteúdo interno exige capacidade efetiva vigente; conteúdo pessoal exige paciente autorizado. Incluir somente contexto que muda a resposta, permissão necessária, escopo e versão; não usar role nominal ou sessionId indiscriminadamente, nem normalizar diferenças de sentido.
 - [ ] Implementar cache-aside com consulta exata após autenticação/autorização/limites; hit reautoriza e evita Agent/RAG/LLM, miss segue fluxo apropriado e grava apenas resposta elegível concluída. Efeitos, confirmação de reserva, informação volátil e resposta sem suporte não viram FAQ compartilhada.
-- [ ] Resolver D-19 por evidência antes de habilitar cache semântico. Se avaliado, começar só com conteúdo público não pessoal, fazer embedding somente após miss exato e reserva de budget; restringir candidatos ao mesmo escopo autorizado, medir threshold/versionamento, false hit/false miss e custo líquido com corpus sintético. Se não houver prova suficiente, manter desabilitado e registrar a decisão.
+- [ ] Resolver D-19 por evidência antes de habilitar cache semântico. Se avaliado, começar só com pergunta e conteúdo público não pessoais, fazer embedding somente após miss exato e reserva de budget; restringir candidatos ao mesmo escopo autorizado, medir threshold/versionamento, false hit/false miss e custo líquido com corpus sintético. Se não houver prova suficiente, manter desabilitado e registrar a decisão.
 - [ ] Sob atualização/revogação concorrente, escrita atrasada não ressuscita versão antiga; falha do Redis ou miss massivo não contorna quotas/budget nem usa conteúdo de outro escopo como fallback.
+- [ ] Comprovar que requests explicitamente estruturados de leitura dinâmica ou ação seguem serviço determinístico sem lookup semântico, embedding ou Agent; pedido em linguagem livre pode usar Agent para propor tool, mas o efeito permanece no serviço e nunca é confirmado por cache. FAQ elegível consulta exact cache antes de qualquer embedding. O miss não obriga a percorrer todas as camadas.
+- [ ] Se D-19 aprovar cache semântico, tratar similaridade apenas como seleção de candidato: validar equivalência de intenção/parâmetros, fonte e permissão atuais. Hit válido pode preencher exact cache com escopo/versão e expiração não maiores que os da entrada de origem; provar invalidação das duas entradas. Sem prova, manter a camada desligada.
+- [ ] Medir misses concorrentes por chave/escopo e chamadas redundantes. Manter admissão e budget agregados; escolher coordenação com prazo somente se a medição justificar, sem lock prolongado durante LLM ou efeito transacional. Falha/timeout da coordenação não duplica saldo ou aceita resposta obsoleta.
 
 ## Cenários BDD de aceitação
 
@@ -71,6 +74,16 @@ Funcionalidade: Cache autorizado antes do Agent
     Dado um hit exato autorizado ou um miss sem budget para embedding
     Quando o fluxo de cache é executado
     Então não chama o modelo de embedding nem libera uma resposta sem autorização
+
+  Cenário: Rota determinística ignora cache de respostas
+    Dado que o paciente consulta um horário dinâmico por contrato estruturado autorizado
+    Quando a requisição é despachada
+    Então o serviço de agenda responde do dado oficial sem Agent, embedding ou busca de resposta em cache
+
+  Cenário: Cache indisponível sob carga
+    Dado que o Redis falha enquanto várias perguntas elegíveis chegam
+    Quando o backend decide se admite processamento caro
+    Então nenhum request ultrapassa quota/budget nem recebe conteúdo obsoleto de outro escopo
 ```
 
 ## Validação e conclusão

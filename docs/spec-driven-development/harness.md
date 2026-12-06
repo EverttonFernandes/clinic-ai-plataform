@@ -35,6 +35,11 @@ remoto exigem autorização/custo e evidência separada. Até lá, a matriz é e
 testável futura, sem alegar validação contínua de cache que ainda não existe. O caso
 I12 em [evals do harness](evals-harness.md) especifica a avaliação de uma revisão que
 troque segurança por economia; sua linha documental, sozinha, não é teste executado.
+Na revisão de CT-014/015/016/021, conferir também a rota **não percorrida** pelos
+contadores de chamadas e o custo por tarefa concluída. Se D-19 deixar a camada
+semântica desabilitada, registrar a decisão e não apresentar hit semântico, threshold
+ou embedding reaproveitado como validação executada. Os cenários I12/I13 exercitam
+essa interpretação; CI só comprovará os testes que as histórias implementarem.
 
 ## Modelos e revisão do usuário
 

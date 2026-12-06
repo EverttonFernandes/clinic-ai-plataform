@@ -128,5 +128,14 @@ fontes; não foi identificado um PRD versionado separado. Nenhum novo domínio o
 | D-18 | Avaliar OpenTelemetry/Langfuse: integração mínima, modo local ou hospedado, recursos, retenção, acesso, mascaramento antes da exportação, custo e correlação assíncrona. | CT-016; correlação básica acompanha cada fluxo desde sua criação. | Langfuse é candidato, não adoção aprovada. Logs/traces locais verificáveis cobrem o requisito; integração Langfuse só é declarada após execução real autorizada. |
 | D-19 | Política de cache por classe/finalidade e hipótese de cache semântico inicialmente só para conteúdo público não pessoal: corpus rotulado, versão de embedding, métrica/distância, threshold por classe, custo de lookup/embedding versus economia real, false hits/false misses e invalidação sob revogação. Avaliar reuso do embedding da mesma pergunta com RAG apenas se modelo, versão, pré-processamento e escopo forem compatíveis, sem duplicar cobrança ou contornar budget. | CT-014 decide elegibilidade/fingerprint e avalia a hipótese antes de ativá-la; CT-015 amplia regressão de qualidade e CT-018 distingue comportamento com modelo real. | Cache exato autorizado é a base. Cache semântico permanece desligado se a segurança, qualidade ou economia não forem demonstradas. Nenhum valor global de similaridade, índice extra ou chamada de embedding por request é presumido. |
 
+Para resolver D-19, registrar antes da implementação: classes elegíveis e rotas que
+ignoram cache, fingerprint mínimo por regra de negócio, métrica (inclusive se distância
+de cosseno for escolhida) e threshold por classe/versionamento, validação da intenção
+do candidato além da similaridade, comportamento de miss e preenchimento do cache
+exato após hit semântico. Comparar custo/latência da sequência inteira com a rota sem
+cache semântico e com cache exato isolado, por tarefa concluída e por falha; não otimizar
+somente hit rate. Medir também misses simultâneos e escolher coordenação limitada
+somente se reduzir trabalho sem bloqueio prolongado, vazamento ou saldo extra.
+
 Nenhuma dessas pendências impede a preparação de CT-001. Resolver decisões na história responsável,
 sem criar contas, enviar mensagens ou contratar serviços apenas para organizar o backlog.

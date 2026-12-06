@@ -28,6 +28,10 @@ conditional_details:
   com a [matriz de cache](../../docs/spec-driven-development/testes.md#matriz-de-cache-e-eficiência-rf-11-d-19):
   false hit/false miss, autorização e versão, chamadas evitadas/adicionadas e custo líquido.
   Revisor reprova vazamento ou resposta indevida mesmo se hit rate, latência ou custo melhorarem.
+- Provar rota por efeito observável e contadores independentes: tarefa determinística não
+  aciona IA, exact hit não gera embedding, miss semântico só reutiliza vetor compatível.
+  Relatório inclui custo/tokens por tarefa concluída e falhas cobradas; camada opcional
+  desligada é decisão registrada, não execução PASS de um teste que não rodou.
 - Selecionar testes alterados e consumidores afetados; ampliar para suíte integrada por risco transversal.
 - Cobertura pode revelar lacunas, sem meta percentual arbitrária ou testes que repetem o código.
 - Não apagar assertion, mascarar erro, ignorar teste ou alterar spec para obter verde.
