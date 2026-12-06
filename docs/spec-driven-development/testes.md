@@ -125,6 +125,31 @@ fonte atual antes de servir. Um cache semântico que precisa de validação mais
 o caminho sem cache permanece desativado. A saída do avaliador distingue camada
 desabilitada por decisão, caso não executado e falha observada.
 
+### Matriz de observabilidade (RNF-07)
+
+Casos **planejados** para CT-016 e para os fluxos que criarem cada etapa. Usar fixtures
+sintéticas e provider controlado no CI; contadores de adapters/provider e estado oficial
+servem de oráculo independente do próprio trace. A ausência de um span sob sampling não
+prova que uma chamada não ocorreu. Registrar a versão da política de coleta e o custo
+da instrumentação nos ensaios comparáveis; integração OpenTelemetry/Langfuse depende D-18.
+
+| Caso | Prova futura mínima |
+| --- | --- |
+| Correlação de ponta a ponta | Entrada e resultado/erro usam correlationId estável; traceId/spanId ligam etapas realmente percorridas quando habilitados. Identidade autenticada não vem do header de trace. Job e cada tentativa conservam vínculo mínimo com evento de origem, inclusive após replay/restart. |
+| Decisão e cache | Rota determinística, bypass, exact hit/miss/rejeição, política/fingerprint versionados, expiração/invalidação e motivo são distinguíveis sem texto ou hash bruto. Se D-19 habilitar semântico: threshold/versão/faixa de distância e validação de intenção/fonte; desligado gera estado N/A, não hit fictício. |
+| Chamada evitada ou redundante | Cruzar decisão de rota/cache com contadores independentes de Agent/RAG/embedding/LLM. Hit autorizado e rota determinística têm zero chamadas caras; miss/retry/embedding reutilizado são contados uma vez por chamada real, com custo e tokens da tarefa/falha cobrada. |
+| Latência e economia líquida | Medir etapa percorrida e tempo total, custo de coleta, lookup, provider, retries e falhas. Comparar mesmas tarefas/versionamentos com baseline; nenhuma economia é inferida de hit rate isolado. |
+| Sanitização e acesso | Injetar canários sintéticos em paciente, prompt, resposta, cache, fingerprint, vetor, credencial e erro; inspecionar log, trace, métricas e exportação. Nenhum canário/segredo vaza, labels têm cardinalidade limitada, acesso/retenção/exclusão seguem D-04. |
+| Falha e carga | Cache/provider/exportador indisponível, timeout e retry preservam correlação e custos reais; exportação tem buffer/retry limitados, não autoriza gasto nem bloqueia jornada saudável. Sob carga, medir CPU/memória/latência e volume armazenado da telemetria. |
+| Auditoria separada | Evento de negócio/segurança obrigatório persiste conforme RF-14/RNF-08 mesmo sem exportador; log/span não substitui registro durável nem replica payload clínico. |
+
+Quality gate: teste determinístico reprova correlação perdida, chamada cara oculta,
+contagem incorreta, canário exposto ou auditoria obrigatória ausente. Evals rotulados
+avaliam se as razões de cache/rota permitem explicar false hit/false miss sem atribuir
+à LLM uma decisão tomada pelo backend; judge independente pode revisar casos ambíguos,
+sem substituir assertions de segurança/custo. Não declarar cobertura contínua das etapas
+futuras antes de seus testes executáveis e respectivos componentes existirem.
+
 CT-010/CT-017 exercitam a [fronteira comum de erros](../../spec.md#execução-de-tools-e-tratamento-de-erros):
 duas tools distintas sob a mesma política, saída sanitizada no dispatcher/HTTP, falhas
 permanentes sem retry, cancelamento/deadline e tentativa transitória sem multiplicação.

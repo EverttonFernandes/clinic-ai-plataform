@@ -41,6 +41,13 @@ semântica desabilitada, registrar a decisão e não apresentar hit semântico, 
 ou embedding reaproveitado como validação executada. Os cenários I12/I13 exercitam
 essa interpretação; CI só comprovará os testes que as histórias implementarem.
 
+Para CT-016 e consumidores de RNF-07, a [matriz de observabilidade](testes.md#matriz-de-observabilidade-rnf-07)
+liga decisão e custo a contadores independentes, correlação, sanitização e limites de
+instrumentação. A revisão confronta log/trace/métrica com o efeito e com as chamadas
+reais, inclusive falhas e jobs. Aprovar um trace bonito sem esses oráculos, ou exigir
+spans de etapa não percorrida, é evidência insuficiente. O caso I14 avalia esse erro de
+revisão; os testes do produto serão materializados nas histórias responsáveis.
+
 ## Modelos e revisão do usuário
 
 [Política executável](../../.agents/harness-policy.json): `gpt-6-astra`, effort `medium`,
