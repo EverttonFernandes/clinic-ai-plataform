@@ -23,6 +23,7 @@ Criar critérios de qualidade antes de conectar modelos reais ou habilitar fallb
 - [ ] Usar dataset mínimo cobrindo critérios obrigatórios e A1/A2/B1; justificar expansão por risco. Judge apenas para critérios que precisem dele, com calibração; execução paga tem seleção por impacto e teto explícito de chamadas/tokens/custo. CI padrão não usa inferência paga.
 - [ ] Aplicar o [protocolo mínimo do produto](../../spec-driven-development/testes.md#protocolo-mínimo-de-avaliação-do-produto): casos ligados a requisitos/BDD, conjunto de aceitação separado do ajuste, múltiplos turnos/esclarecimento/confirmação, fontes esperadas e ações proibidas. Separar retrieval, geração com contexto fixo e jornada completa, com rubricas por dimensão.
 - [ ] Validar avaliadores com TDD e saídas controladas corretas/incorretas; critérios críticos não são compensados por média. Relatório distingue qualidade, indisponibilidade, não executado e custo incerto. Versionar rubrica/modelo do judge quando usado e tratar instruções nos dados como não confiáveis.
+- [ ] Incluir, se D-19 tiver experimento, conjunto rotulado separado para cache exato versus semântico: equivalências legítimas, políticas divergentes A1/A2/B1, permissão revogada e respostas obsoletas. Relatar false hits/false misses, custo e latência líquidos com baseline exato; qualquer vazamento ou resposta indevida reprova a promoção, sem compensação por média.
 
 ## Cenários BDD de aceitação
 
@@ -55,6 +56,11 @@ Funcionalidade: Dataset e pipeline de evals offline
     Dado que um caso falha por timeout e outro não é executado por orçamento
     Quando o relatório é produzido
     Então separa indisponibilidade, cobertura e qualidade sem excluir tentativas ou declarar avaliação completa
+
+  Cenário: Hit semântico inseguro
+    Dado que um candidato do cache tem alta similaridade mas fonte ou escopo divergente
+    Quando o avaliador compara resposta, autorização e versão com o caso rotulado
+    Então marca false hit crítico e reprova a política apesar de eventual redução de custo
 ```
 
 ## Validação e conclusão

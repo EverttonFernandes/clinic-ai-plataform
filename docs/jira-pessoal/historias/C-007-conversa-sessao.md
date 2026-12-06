@@ -25,6 +25,7 @@ Como paciente, continuar uma conversa e confirmar ações sem duplicá-las.
 - [ ] Restart de instância retoma somente snapshot válido e etapa reconciliada; perda do Redis/state não autoriza reconstruir conversa de cache/logs, repetir tool ou zerar tetos/consumo. Reconciliar efeito persistente com a mesma intenção/chave.
 - [ ] Rejeitar state inválido/incompatível/excessivo e saída tardia de execução obsoleta sem servir conteúdo sensível, sobrescrever versão nova ou recriar sessão expirada. Logs registram metadados mínimos.
 - [ ] Disponibilizar contratos de criação/consulta e listagem mínima de sessões válidas do próprio ator para C-008, com autorização e expiração aplicadas pelo backend; listagem não expõe conteúdo/IDs de outro vínculo nem promete histórico permanente.
+- [ ] Quando a ação é explícita e o contrato determinístico já conhece intenção/parâmetros, encaminhar ao caso de uso autorizado sem classificação LLM. Dúvida ambígua pede esclarecimento ou Agent dentro do budget; heurística não executa efeito nem decide autorização.
 
 ## Cenários BDD de aceitação
 
@@ -47,6 +48,11 @@ Funcionalidade: Conversa com sessão e execução limitada
     Dado que o provider controlado solicita etapas sucessivas sem concluir
     Quando o limite determinístico é alcançado
     Então a tarefa encerra sem nova chamada cara ou sucesso inventado
+
+  Cenário: Ação explícita sem classificação paga
+    Dado que o usuário selecionou em UI uma consulta estruturada com parâmetros válidos
+    Quando a aplicação encaminha a leitura ao serviço autorizado
+    Então não chama modelo para classificar a intenção e mantém autorização, limites e resultado oficial
 
   Cenário: Expiração entre etapas
     Dado que a sessão contém profissional e horário coletados ainda sem reserva

@@ -1,7 +1,8 @@
 # Clínica IA — especificação de implementação
 
-Estado: baseline de planejamento, sem aplicação implementada. Data: 2026-10-16.
-As histórias estão em To Do; esta preparação não comprova comportamento executável.
+Estado: baseline normativa de planejamento. CT-001 entregou apenas o ambiente e os
+endpoints de saúde; as capacidades de negócio, RAG e cache seguem não implementadas.
+O estado de cada história pertence ao Kanban, não a esta descrição.
 
 ## 1. Fontes e precedência
 
@@ -72,7 +73,7 @@ o aceite do MVP nem substituem PostgreSQL/pgvector/Redis. Detalhes no mapa DDD.
 
 ## 4. Fronteiras obrigatórias
 
-1. Canal → API Gateway/BFF → Conversation → cache autorizado → Agent, se necessário.
+1. Canal → API Gateway/BFF → Conversation → cache autorizado → rota determinística explícita ou Agent, se necessário.
 2. Agent → Tool → API Gateway → serviço determinístico → datastore.
 3. Agent → AI Gateway → Model Router → provider; credenciais não chegam à LLM.
 4. Upload → quarentena/segurança → chunks → embeddings → publicação completa no pgvector.
@@ -98,7 +99,7 @@ identificadores e DTOs mínimos; o compartilhamento do banco não libera SQL cru
 | RF-08 | Agent usa tools de negócio com schemas: searchClinicKnowledge, findProfessionals, getAvailableSlots, getPatientData, create/cancel/updateAppointment. Backend controla execução. |
 | RF-09 | Autorizar envio, leitura, revisão, publicação, atualização/remoção e mudança de visibilidade documental conforme operação exposta e política D-14. Validar formato/tamanho, malware, extração, sanitização/classificação e quarentena antes de embeddings. Upload não implica permissão de publicação; versão só é ativada sob autorização vigente. Rejeitados não são indexados. |
 | RF-10 | Ingestão assíncrona idempotente e versionada; RAG gera embedding da pergunta e busca autorizada no pgvector com Top-K limitado e fontes. Sem chunking da pergunta. |
-| RF-11 | Cache de respostas antes do Agent: hit autorizado evita Agent/RAG/LLM. Separar respostas pessoais e compartilhadas não pessoais e invalidar/versionar quando necessário. |
+| RF-11 | Cache de respostas antes do Agent: hit autorizado e elegível evita Agent/RAG/LLM. Separar respostas pessoais e compartilhadas não pessoais, construir identidade de reutilização com contexto confiável e invalidar/versionar quando necessário. Cache semântico é hipótese condicionada à decisão D-19, não um requisito de ativação do MVP. |
 | RF-12 | WhatsApp valida origem/assinatura, resolve identidade, deduplica e persiste inbox/evento atomicamente antes do ACK. Processamento/outbound recuperáveis e assíncronos. |
 | RF-13 | AI Gateway controla rotas, credenciais, timeout, retry limitado, backoff/jitter, circuit breaker, accounting e fallback previamente avaliado. |
 | RF-14 | Eventos de operações relevantes alimentam auditoria e notificações recuperáveis após commit, sem exigir conversas completas. |
@@ -199,6 +200,46 @@ Namespace obrigatório de tenant + clínica antes destas chaves conceituais:
 
 Cache inclui contexto, permissões e versões; não reaproveitar confirmação de escrita como FAQ.
 Cache de agenda, se habilitado, tem TTL curto e invalidação recuperável em create/cancel/update.
+
+### Política de reutilização de respostas — RF-11
+
+O módulo de Conversação decide elegibilidade e fingerprint no backend. Autenticação,
+autorização por recurso, limites de entrada e finalidade precedem qualquer lookup;
+um hit revalida permissão vigente e escopo. A identidade mínima da entrada combina
+tenant/clínica, classe de conteúdo, pergunta normalizada sem alterar seu sentido,
+contexto que muda a resposta, versão das fontes/política e somente as permissões
+**efetivas necessárias àquela resposta**. Normalização não apaga negação, números,
+nomes ou outras diferenças de sentido; chaves/telemetria não expõem pergunta pessoal
+em texto claro. O nome do papel não deve fragmentar conteúdo institucional público:
+paciente, médico e administrador autorizados na mesma clínica podem reutilizá-lo.
+Para conteúdo pessoal, vincular também o paciente autorizado; para conteúdo interno,
+exigir capacidade atual e escopo restrito. Sessão só entra se a resposta depender da
+conversa; uma requisição sem resposta reutilizável não recebe entrada de cache.
+Dados fornecidos pela LLM, texto de documento e IDs alegados pelo cliente não definem
+escopo ou permissão. Não usar similaridade, fingerprint ou threshold como autorização.
+
+Cache-aside: consultar primeiro a entrada exata; em miss, seguir caminho determinístico
+para dados estruturados/efeitos quando disponível ou Agent/RAG quando necessário;
+somente uma resposta concluída, sustentada por fonte vigente e classificada como
+reutilizável pode ser gravada. Confirmação de reserva, dado volátil, resposta sem
+evidência e qualquer conteúdo pessoal/sensível ficam fora do cache compartilhado;
+cache pessoal exige finalidade, retenção e autorização próprias. Redis guarda respostas
+temporárias, não a verdade transacional;
+PostgreSQL confirma efeitos e pgvector indexa documentos para RAG, não respostas do
+cache. TTL limita duração, mas revogação, mudança de permissão/visibilidade ou versão
+exigem invalidação/versionamento e revalidação no hit, inclusive sob corrida de writes.
+
+Busca semântica no **cache** é distinta de RAG: compara perguntas com respostas já
+avaliadas para reutilização; RAG recupera fontes autorizadas para compor resposta nova.
+Se D-19 aprovar experimento, a busca semântica começa apenas com conhecimento público
+não pessoal e ocorre após miss exato, autorização e reserva de budget para embedding.
+Seu threshold depende de dataset,
+modelo/versão, classe de conteúdo e custo medido; distância não é probabilidade de
+correção. Um false hit pode vazar ou desinformar e bloqueia promoção; um false miss
+gera trabalho adicional, contabilizado. Não é obrigatório gerar embedding da pergunta
+em todo request nem usar LLM para classificar intenção quando rota explícita ou regra
+determinística resolve o caso. Cache miss, timeout ou invalidação não liberam quota nem
+permitem ignorar o orçamento cumulativo.
 
 ### State temporário de agentes e conversas — detalhamento de RF-07
 

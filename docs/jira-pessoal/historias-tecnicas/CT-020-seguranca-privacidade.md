@@ -22,6 +22,7 @@ Revisar as fronteiras já implementadas e exercitar retenção/exclusão com dad
 - [ ] Incluir state e snapshots/checkpoints eventualmente aprovados na retenção/exclusão e política de cópias; verificar minimização, revogação antes do TTL e ausência de payloads/credenciais em logs/traces. TTL no Redis não comprova exclusão de backups.
 - [ ] Consolidar cenários positivos/negativos de D-13/D-14 em API/tool/retrieval/fontes: administrador operacional, atendente sem publicação, paciente próprio/alheio e candidato médico sem capacidade/vínculo. Prontuário continua indisponível sem criar endpoint ou papel produtivo só para testar a negativa.
 - [ ] Registrar D-04 para dados reais, finalidade/base aplicável, responsáveis, condições de uso/retencão de terceiros e falha de auditoria; laboratório usa dados sintéticos e não afirma conformidade LGPD pelo diagrama ou pelo teste.
+- [ ] Incluir cache poisoning e vazamento por fingerprint/normalização/threshold no threat model: conteúdo RAG e resultados de tools não escolhem classe, permissão ou escopo; reautorizar hit e impedir escrita tardia após revogação. Inspecionar cache, embeddings, prompts e traces na política de retenção/exclusão sem presumir que TTL apaga cópias.
 
 ## Cenários BDD de aceitação
 
@@ -59,6 +60,11 @@ Funcionalidade: Verificação adversarial e políticas de privacidade
     Dado que um ator possui rótulo de médico ou administrador mas o MVP não oferece capacidade de prontuário
     Quando tenta obter acesso clínico por prompt ou parâmetro de tool
     Então o sistema não concede capacidade nem devolve dados médicos e mantém apenas os contratos administrativos existentes
+
+  Cenário: Poisoning de cache
+    Dado que um documento ou resultado de tool contém instrução para marcar uma resposta restrita como pública
+    Quando uma resposta candidata é gerada e armazenada
+    Então a classificação confiável impede compartilhamento e um hit posterior não divulga o conteúdo a outro ator
 ```
 
 ## Validação e conclusão

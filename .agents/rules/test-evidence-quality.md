@@ -24,6 +24,10 @@ conditional_details:
   assinatura local não prova WhatsApp externo e fake de KMS não prova criptografia de produção.
 - Fixtures sintéticas, namespace/banco/storage de teste próprios e cleanup limitado a esses recursos.
 - Concorrência exige chamadas realmente sobrepostas e inspeção do estado final.
+- Mudança em cache/fingerprint, retrieval ou roteamento de IA exige comparar o comportamento
+  com a [matriz de cache](../../docs/spec-driven-development/testes.md#matriz-de-cache-e-eficiência-rf-11-d-19):
+  false hit/false miss, autorização e versão, chamadas evitadas/adicionadas e custo líquido.
+  Revisor reprova vazamento ou resposta indevida mesmo se hit rate, latência ou custo melhorarem.
 - Selecionar testes alterados e consumidores afetados; ampliar para suíte integrada por risco transversal.
 - Cobertura pode revelar lacunas, sem meta percentual arbitrária ou testes que repetem o código.
 - Não apagar assertion, mascarar erro, ignorar teste ou alterar spec para obter verde.

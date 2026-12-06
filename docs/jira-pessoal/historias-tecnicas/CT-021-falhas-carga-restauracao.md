@@ -21,6 +21,7 @@ Medir comportamento sob disputa e falhas antes de aumentar instâncias ou public
 - [ ] Backup/restore PostgreSQL e documentos em ambiente descartável; recuperar registros/limites e medir RPO/RTO.
 - [ ] Distinguir restart da API, perda/eviction de state e indisponibilidade/perda do Redis: continuidade somente com snapshot válido; perda informa limite, mantém efeitos/consumo e não libera replay. Se houver restauração de state, validar expiração, revogação e resultado transacional.
 - [ ] Identificar pontos únicos de falha e evidências faltantes sob D-05/D-15: réplicas de API e backup não provam HA das dependências. Medir retorno ao serviço e reconciliação; ensaio de failover só é obrigatório no ambiente/estratégia que o adotar.
+- [ ] Simular pico de cache misses e preenchimento concorrente durante troca de versão/revogação; medir carga adicional em Redis, RAG, provider e budget. Nenhuma escrita tardia ressuscita resposta obsoleta, e degradação não recorre a cache de outro escopo.
 
 ## Cenários BDD de aceitação
 
@@ -58,6 +59,11 @@ Funcionalidade: Falhas, carga, concorrência e restauração
     Dado que uma reserva pode ter sido comitada antes da indisponibilidade do PostgreSQL
     Quando o banco retorna e a mesma intenção é consultada ou repetida com a chave original
     Então o serviço reconcilia o resultado sem segunda reserva ou evento e registra a recuperação observada
+
+  Cenário: Misses simultâneos durante revogação
+    Dado que respostas estão expirando e a permissão de uma fonte é revogada
+    Quando várias instâncias tentam regenerar a resposta ao mesmo tempo
+    Então nenhuma serve ou repovoa conteúdo revogado e as chamadas caras respeitam limites agregados
 ```
 
 ## Validação e conclusão
