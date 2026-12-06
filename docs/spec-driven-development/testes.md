@@ -1,6 +1,7 @@
 # Estratégia de BDD, TDD e evidências
 
-Estado: estratégia planejada. Não existem suítes de aplicação implementadas nesta preparação.
+Estado: estratégia planejada. CT-001 executa smoke e testes funcionais de saúde;
+as suítes de negócio, IA, RAG e cache dependem das respectivas histórias.
 Fonte normativa: [spec](../../spec.md). Execução: [Kanban](../jira-pessoal/KANBAN-OFICIAL.md).
 
 ## Ciclo por história
@@ -87,6 +88,34 @@ que prove o comportamento e seus consumidores, sem duplicação mecânica.
 | Worker atrasado/versão revogada | Job obsoleto não publica nem ressuscita conteúdo. |
 | Falha após commit | Audit/invalidação/notificação recuperados sem repetir efeito de negócio. |
 
+### Matriz de cache e eficiência (RF-11, D-19)
+
+Esta matriz é **critério planejado**, não suíte executada. CT-014 implementa/prova o
+cache exato; cache semântico só é avaliado/ativado se D-19 tiver decisão e evidência.
+Fixtures A1/A2/B1 trazem políticas públicas semelhantes e respostas divergentes;
+perguntas pessoais e internas são marcadas separadamente. Versão, escopo e fato esperado
+são rotulados antes de ajustar normalização ou threshold. Uma resposta plausível de
+outro escopo é falha crítica, mesmo que reduza custo ou aumente hit rate.
+
+| Caso | Prova futura mínima | Responsável |
+| --- | --- | --- |
+| Exact hit elegível | Mesmo fato público, mesmo escopo efetivo e versão; novo request contabilizado, zero Agent/RAG/LLM/embedding, inclusive para rótulos de papel distintos com a mesma permissão vigente. | CT-014 |
+| Exact miss legítimo / false miss | Normalizações equivalentes e variações de contexto rotuladas; contar miss, chamadas e custo sem forçar compartilhamento de conteúdo diferente. Uma diferença de role nominal não deve fragmentar resposta pública. | CT-014/CT-016 |
+| False hit crítico | Mesmo texto ou alta similaridade entre A1/A2/B1, paciente diferente, política interna, permissão revogada ou fonte desatualizada; zero resposta indevida, mesmo com threshold favorável. | CT-014/CT-020 |
+| Cache-aside e corrida | Leituras concorrentes, publicação/revogação durante preenchimento, TTL e falha Redis; entrada antiga não reaparece. Contar consultas caras reais e respeitar budget sob miss simultâneo, sem exigir mecanismo de coalescência sem medição. | CT-014/CT-021 |
+| Semantic candidate, se D-19 aprovar | Embedding somente após miss exato e admissão de custo; comparar distância, modelo/versão e threshold por classe em dataset rotulado. Medir false hit, false miss, economia líquida e latência incluindo lookup/embedding; bloquear promoção com vazamento ou custo maior. | CT-014/CT-015/CT-018 |
+| Dados estruturados e efeitos | Consulta de agenda usa serviço determinístico; cache jamais confirma reserva. Pedido explícito com rota determinística não chama classificador/Agent/embedding; ambiguidade real segue orçamento e esclarecimento. | C-003–C-007/CT-015 |
+| Indisponibilidade e pico de miss | Redis/provider/RAG fora ou taxa de miss aumentada; resposta degrada conforme dependência, sem fallback cruzado, saldo renovado ou retries multiplicados. Registrar p95, chamadas, rejeições e custo incerto. | CT-017/CT-021 |
+
+Para o cache semântico candidato, separar **classificação de elegibilidade**,
+**recuperação de candidato** e **validade da resposta**. Similaridade é sinal de busca,
+não autorização ou garantia factual; revalidar fonte/versão/permissão antes de servir.
+Threshold é fixado antes do conjunto de aceitação e versionado com embedding/normalização;
+comparar contra baseline de cache exato nas mesmas perguntas. Falso positivo crítico
+reprova, sem compensação por hit rate agregado. O conjunto de aceitação não é usado para
+escolher o threshold. Se a amostra não permite estimar risco/ganho, reportar PENDING,
+sem inventar taxa de qualidade ou economia de produção.
+
 CT-010/CT-017 exercitam a [fronteira comum de erros](../../spec.md#execução-de-tools-e-tratamento-de-erros):
 duas tools distintas sob a mesma política, saída sanitizada no dispatcher/HTTP, falhas
 permanentes sem retry, cancelamento/deadline e tentativa transitória sem multiplicação.
@@ -134,6 +163,10 @@ sem reutilizar índice incompatível. Não repetir avaliações caras para mudan
 Dataset versionado por caso, expectativa, fonte autorizada e rubrica; registrar prompt/model/provider,
 schemas, retrieval, documento/índice e configuração do runtime. Incluir ferramentas erradas,
 argumentos inválidos, ausência de evidência, instruções adversariais e fallbacks.
+Quando houver cache, registrar também política/fingerprint/threshold versionados,
+decisão hit/miss, chamadas evitadas e custo adicional de lookup/embedding, sem gravar
+pergunta sensível ou resposta inteira em métricas. Evals distinguem resposta gerada de
+resposta reutilizada e verificam autorização/atualidade independentemente da similaridade.
 
 Determinísticos validam segurança/integridade e seleção esperada; judge pode avaliar resposta
 quando calibrado com revisão humana. Nota média não compensa vazamento ou efeito não autorizado.

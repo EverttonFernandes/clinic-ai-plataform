@@ -22,6 +22,7 @@ Explicar cada atendimento, seu custo e suas falhas sem registrar dados sensívei
 - [ ] Usage por tenant/ator/feature/agent, custo estimado/confirmado e alertas/bloqueios.
 - [ ] Logs minimizados; IDs em traces controlados, não labels de alta cardinalidade; sem texto clínico/prompts completos por padrão.
 - [ ] Definir limiares e responsáveis de D-16 para chamadas repetitivas, rejeições, retries, crescimento/idade da fila e consumo anômalo por tenant; alerta não substitui bloqueio determinístico e não expõe conteúdo privado.
+- [ ] Distinguir hit/miss exato, candidato semântico quando habilitado, rejeição por autorização/versão, false hit/false miss rotulados em evals, chamadas realmente evitadas, custo de lookup/embedding e custo total. Segmentar por classe/tenant sem IDs ou texto sensível em labels; hit rate sozinho não é métrica de sucesso.
 
 ## Cenários BDD de aceitação
 
@@ -54,6 +55,11 @@ Funcionalidade: Observabilidade e FinOps de ponta a ponta
     Dado que um script autenticado tenta consumir chamadas além da janela e dos tetos definidos
     Quando os limites são atingidos
     Então novas operações caras são bloqueadas antes do provider e os indicadores/alertas identificam o abuso sem conteúdo pessoal
+
+  Cenário: Pico de misses
+    Dado que a taxa de cache miss cresce sem mudança no volume de requests
+    Quando métricas de admissão, embeddings, Agent, latência e custo são coletadas
+    Então o aumento e os bloqueios ficam visíveis sem conteúdo de pergunta ou paciente nos labels
 ```
 
 ## Validação e conclusão

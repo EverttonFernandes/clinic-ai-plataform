@@ -1,8 +1,9 @@
 # Harness de execução da Clínica IA
 
-Estado: instruções, tracking, verificação e contratos locais implementados. Aplicação e
-pipeline do produto continuam planejados. A CI do harness está definida em
-[harness.yml](../../.github/workflows/harness.yml), sem run remoto nesta preparação.
+Estado: instruções, tracking, verificação e contratos locais implementados. CT-001
+entregou bootstrap e smoke Docker; a CI de aplicação e a do harness já executaram no
+GitHub. Capacidades de negócio, RAG, cache e evals do produto seguem planejadas.
+[Workflow do harness](../../.github/workflows/harness.yml).
 Adaptado do WorkLink, preservando a stack e o Kanban daqui.
 
 ## O que cada parte decide
@@ -18,6 +19,22 @@ Adaptado do WorkLink, preservando a stack e o Kanban daqui.
 | completion gate | Evidência real, hashes, critérios completos e revisão válida antes de concluir. |
 | QA/evals | Suficiência semântica de testes, revisão e fechamento, que hashes não provam. |
 | política de entrega | Astra/medium executa; Sol revisa; branch/CI/PR; usuário revisa e faz merge. |
+
+## Prova contínua de cache e custo
+
+O gate de conclusão confere se **todos os AC/BDD da história** têm prova válida; ele
+não interpreta sozinho se uma assertion detecta vazamento, false hit ou custo indevido.
+Para CT-014 e consumidores afetados, a [matriz de cache e eficiência](testes.md#matriz-de-cache-e-eficiência-rf-11-d-19)
+define os negativos e medições que o plano deve materializar. A regra de evidência e a
+revisão independente confrontam comportamento, teste e diff; ausência de caso crítico
+é achado de bloqueio, não N/A justificado por hit rate alto.
+
+CI executa testes determinísticos e provider controlado quando as histórias entregarem
+essas suítes. CT-015 acrescenta dataset e relatório de evals; inferência real e judge
+remoto exigem autorização/custo e evidência separada. Até lá, a matriz é especificação
+testável futura, sem alegar validação contínua de cache que ainda não existe. O caso
+I12 em [evals do harness](evals-harness.md) especifica a avaliação de uma revisão que
+troque segurança por economia; sua linha documental, sozinha, não é teste executado.
 
 ## Modelos e revisão do usuário
 
@@ -72,10 +89,9 @@ de logs/documentos/saídas do modelo. Logs e receipts ficam em `.git/harness`, c
 O código registra exit code, duração, hashes, log e tentativa; timeout/falha/interrupção não são PASS.
 
 Após validação local e revisão por Sol: commitar/push da branch; acompanhar os workflows
-`Harness contracts` e `Application CI` no HEAD exato. A pipeline da aplicação deve nascer
-em CT-001 com build/smoke reais; CT-002 amplia testes, CT-003 consolida qualidade.
-Não há essa pipeline da aplicação implementada ainda, portanto nenhuma história pode omiti-la
-ou considerar somente testes do harness como prova de funcionamento da clínica.
+`Harness contracts` e `Application CI` no HEAD exato. CT-001 criou build/smoke reais;
+CT-002 amplia testes, CT-003 consolida qualidade. Nenhuma história pode omitir a CI
+da aplicação ou considerar somente contratos do harness como prova do produto.
 
 ```sh
 python3 -B scripts/harness_completion.py verify docs/tasks/CT-001/plano.md ci
@@ -133,12 +149,14 @@ python3 -B -m unittest discover -s scripts/tests -v
 Contratos usam repositórios Git temporários, executam CLIs e verificam casos positivos/negativos.
 Não usam banco da aplicação, APIs pagas, secrets ou branch remota. Git e Python stdlib no host
 são a exceção de bootstrap, como no WorkLink; aplicação/toolchains continuam em Docker.
-O Docker Desktop desta sessão não está integrado ao WSL; nenhuma validação Docker foi alegada.
+O smoke Docker da CT-001 foi executado localmente e na CI; os contratos do harness
+continuam usando somente Git/Python stdlib e não comprovam fluxos de cache/IA.
 
 A CI do harness executa esses mesmos contratos em push de branches e PR, sem filtro de caminhos
 que esconda um check necessário. Isso permite validar a branch antes de abrir o PR.
 Não usa secrets, provider, deploy ou dependências da aplicação; checkout é fixado por SHA.
-Configuração local validada não equivale a run remoto verde; o primeiro run depende de push autorizado.
+Configuração local validada não equivale a run remoto verde; cada mudança requer os
+checks do próprio SHA quando for uma história com entrega remota.
 
 ## Limites e recuperação
 

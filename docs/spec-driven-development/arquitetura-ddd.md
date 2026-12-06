@@ -91,6 +91,12 @@ isolamento por tenant/clínica/ator/sessão e retomada segura seguem
 [RF-07 detalhado na spec](../../spec.md#state-temporário-de-agentes-e-conversas--detalhamento-de-rf-07).
 PostgreSQL continua a fonte de efeitos transacionais e consumo recuperável. Checkpoint
 durável de workflow adicional é decisão pendente D-10, não nova camada obrigatória.
+`conversations` também possui a política de elegibilidade/fingerprint e o cache de
+respostas; o adapter Redis só armazena entradas. `knowledge` possui documentos,
+versões, filtros e retrieval de fontes no pgvector. `consumption` autoriza e contabiliza
+qualquer embedding/LLM antes da chamada. Uma eventual busca semântica do cache usa
+contratos desses módulos, sem transformar o índice de fontes do RAG em cache de respostas
+nem transferir autorização para vetores ou para o AI Gateway (D-19).
 
 ## Estrutura Python planejada
 

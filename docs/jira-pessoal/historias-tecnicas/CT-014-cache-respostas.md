@@ -20,6 +20,10 @@ Evitar novas chamadas de IA em respostas reutilizáveis sem misturar pacientes/c
 - [ ] Shared cache contém somente conteúdo não pessoal; confirmação de write não é resposta reutilizável.
 - [ ] Invalidar/versionar após atualização documental ou de permissão; cache de agenda opcional respeita commit.
 - [ ] Hit não preenche state perdido nem recupera intenção/confirmação expirada; expiração/invalidação do cache não apaga state válido ou controles de consumo.
+- [ ] Definir elegibilidade e fingerprint por classe de resposta no backend: mesmo conteúdo público da clínica pode ser compartilhado entre papéis autorizados; conteúdo interno exige capacidade efetiva vigente; conteúdo pessoal exige paciente autorizado. Incluir somente contexto que muda a resposta, permissão necessária, escopo e versão; não usar role nominal ou sessionId indiscriminadamente, nem normalizar diferenças de sentido.
+- [ ] Implementar cache-aside com consulta exata após autenticação/autorização/limites; hit reautoriza e evita Agent/RAG/LLM, miss segue fluxo apropriado e grava apenas resposta elegível concluída. Efeitos, confirmação de reserva, informação volátil e resposta sem suporte não viram FAQ compartilhada.
+- [ ] Resolver D-19 por evidência antes de habilitar cache semântico. Se avaliado, começar só com conteúdo público não pessoal, fazer embedding somente após miss exato e reserva de budget; restringir candidatos ao mesmo escopo autorizado, medir threshold/versionamento, false hit/false miss e custo líquido com corpus sintético. Se não houver prova suficiente, manter desabilitado e registrar a decisão.
+- [ ] Sob atualização/revogação concorrente, escrita atrasada não ressuscita versão antiga; falha do Redis ou miss massivo não contorna quotas/budget nem usa conteúdo de outro escopo como fallback.
 
 ## Cenários BDD de aceitação
 
@@ -47,6 +51,26 @@ Funcionalidade: Cache autorizado antes do Agent
     Dado que a sessão expirou mas existe uma resposta elegível no cache
     Quando chega uma mensagem de confirmação que depende da intenção perdida
     Então o cache não restaura parâmetros nem confirmação e nenhuma reserva é criada
+
+  Cenário: Resposta pública entre papéis
+    Dado que atores sintéticos com rótulos de paciente, médico e administrador têm acesso vigente à mesma política pública da clínica
+    Quando fazem a mesma pergunta com contexto que não altera a resposta
+    Então podem reutilizar a entrada pública sem chamada nova à IA e sem ampliar permissão sobre conteúdo interno
+
+  Cenário: False hit entre clínicas
+    Dado que duas clínicas têm políticas distintas com perguntas muito semelhantes
+    Quando uma entrada da outra clínica aparece como candidata ao lookup
+    Então ela não é servida, mesmo se a futura busca semântica lhe atribuir distância favorável
+
+  Cenário: Revogação durante preenchimento
+    Dado que a geração começou com versão documental ou permissão que foi revogada
+    Quando a resposta tardia tenta preencher o cache e depois ocorre um novo lookup
+    Então ela não ressuscita a versão antiga nem é servida após a revogação
+
+  Cenário: Embedding não obrigatório
+    Dado um hit exato autorizado ou um miss sem budget para embedding
+    Quando o fluxo de cache é executado
+    Então não chama o modelo de embedding nem libera uma resposta sem autorização
 ```
 
 ## Validação e conclusão
