@@ -32,6 +32,11 @@ conditional_details:
   aciona IA, exact hit não gera embedding, miss semântico só reutiliza vetor compatível.
   Relatório inclui custo/tokens por tarefa concluída e falhas cobradas; camada opcional
   desligada é decisão registrada, não execução PASS de um teste que não rodou.
+- Mudança de observabilidade ou de rota exige confrontar correlação e motivos sanitizados
+  com contadores reais, resultado/erro e auditoria durável conforme a
+  [matriz RNF-07](../../docs/spec-driven-development/testes.md#matriz-de-observabilidade-rnf-07).
+  Inspecionar também exportação, canários sintéticos e overhead; span ausente por sampling
+  não prova ausência de chamada, nem trace verde substitui custo ou efeito real.
 - Selecionar testes alterados e consumidores afetados; ampliar para suíte integrada por risco transversal.
 - Cobertura pode revelar lacunas, sem meta percentual arbitrária ou testes que repetem o código.
 - Não apagar assertion, mascarar erro, ignorar teste ou alterar spec para obter verde.

@@ -124,7 +124,7 @@ entram quando C-009 estiver integrada, mantendo a demonstração M3 honesta sobr
 | RNF-04 | Runtime impõe maxSteps, maxLLMCalls, maxToolCalls, maxInputTokens, maxOutputTokens, maxCost, timeout e maxRetries. Retries/fallbacks/embeddings contam; LLM não pode ampliar limites. |
 | RNF-05 | Documentos e resultados externos são dados não confiáveis, nunca instruções/autorização. Segurança continua determinística mesmo sob prompt injection. |
 | RNF-06 | Timeout/deadline total e retries coordenados; retry de write exige idempotência. Jobs têm backoff/jitter, tentativas limitadas, DLQ e reprocessamento controlado. |
-| RNF-07 | Logs, métricas/traces de latência, erros, throughput, cache hit ratio, provider/model, prompt version, tokens/custo, chamadas, passos, chunks/scores, retries/fallbacks e evals. Sem texto sensível indiscriminado ou labels de alta cardinalidade. |
+| RNF-07 | Logs estruturados, métricas e traces correlacionam entrada, decisão de rota, etapas percorridas e resposta/erro, inclusive jobs assíncronos; medem latência, erros, throughput, cache, provider/model, versões, tokens/custo, chamadas, passos, retrieval, retries/fallbacks e evals. Sem conteúdo sensível indiscriminado ou labels de alta cardinalidade. |
 | RNF-08 | Auditoria mínima: actor, tenant, paciente/recurso, ação, resultado, timestamp, correlationId. Minimização, finalidade, retenção/exclusão, menor privilégio; criptografia recuperável, TLS, gestão/rotação de chaves e KMS antes de dados reais. Hash não é criptografia reversível. |
 | RNF-09 | Evals versionadas cobrem tools/argumentos, groundedness, hallucination, retrieval relevance, trajetória, segurança, custo, latência e fallback. Combinar determinísticos, judge calibrado e revisão humana quando necessários. |
 | RNF-10 | Estado externo e escala horizontal por réplicas da API completa atrás de balanceamento, com os módulos Webhook/Conversation/Agent/Scheduling/Knowledge juntos; worker do mesmo artefato pode escalar por jobs. Limites globais, sessões ordenadas e pools limitados. Extração de serviços exige decisão/replanejamento aprovados. |
@@ -132,6 +132,40 @@ entram quando C-009 estiver integrada, mantendo a demonstração M3 honesta sobr
 | RNF-12 | BDD antes da implementação; TDD Red → Green → revisão de coesão/refatoração pertinente → regressão. Testes por impacto e evidências executadas; sem percentual arbitrário de cobertura. |
 | RNF-13 | CI em PR com testes e análise; release imutável; CD controlado com secrets por ambiente, smoke e rollback. Não publicar nem assumir infraestrutura configurada por existir um documento. |
 | RNF-14 | DDD modular conforme mapa de contextos; domínio puro, aplicação orientada por portas e composição externa. Tabelas/migrations com dono, contratos públicos entre módulos e verificação de dependências conforme módulos surgirem. Preservar transações críticas e simplicidade. |
+
+### Contrato de observabilidade de RNF-07
+
+Cada entrada aceita ou rejeitada registra início e desfecho com `correlationId` gerado ou
+validado na borda. `traceId`/`spanId`, quando tracing estiver habilitado, ligam apenas as
+etapas realmente percorridas: autenticação/autorização, regra e decisão de rota, cache,
+domínio/SQL, Redis/pgvector, tool/API, RAG, Agent/AI Gateway/provider e entrega. Erros
+mantêm a mesma correlação. Jobs carregam referência mínima de correlação/trace no evento
+durável e ligam tentativas/reprocessamentos à origem sem tratar cabeçalhos externos como
+identidade confiável. Ausência de span por sampling não equivale a ausência de operação;
+contadores de chamadas e eventos de decisão são evidências separadas.
+
+Registrar motivos **categóricos e limitados** de rota, cache bypass/hit/miss/rejeição,
+elegibilidade/fingerprint/política/versão, expiração/invalidação, embedding gerado ou
+reaproveitado, filtro/versão de retrieval, escolha de modelo/tool, retry, fallback,
+timeout e degradação. Se D-19 habilitar cache semântico, registrar classe de consulta,
+versão do embedding/threshold, faixa de distância/similaridade e motivo da validação
+da intenção/fonte; não registrar vetor, fingerprint bruto, pergunta ou resposta. Sem
+cache semântico, marcar camada desabilitada sem criar spans ou métricas de hit fictícios.
+As métricas agregam rota, resultado, etapa, contagem real de chamadas/tokens, custo
+estimado/confirmado ou incerto e latência por tarefa concluída e falha cobrada; a prova
+de chamada evitada compara contadores de provider/embedding independentes da decisão
+de cache. Nomes de clínica, ator, paciente, sessão, pergunta e IDs não viram labels.
+
+Logs operacionais explicam falhas/decisões sanitizadas; traces mostram causalidade e
+tempo; métricas agregam volume/custo; auditoria durável registra somente eventos de
+negócio/segurança exigidos por RF-14/RNF-08. Telemetria derivada não é fonte de verdade
+para quota, custo recuperável ou auditoria. Aplicar allowlist de atributos e mascaramento
+**antes** de emissão/exportação; nunca registrar credenciais/tokens, prompts, resposta,
+texto clínico, conteúdo de cache ou embeddings por padrão. Acesso, retenção, exclusão e
+tratamento de cópias seguem D-04; valores e destinos permanecem pendentes. Níveis,
+sampling, cardinalidade, buffers e custo da instrumentação devem ter limites medidos;
+falha de exportação não impede a jornada autorizada nem libera budget, e não cria fila
+ou retry ilimitado. D-18 avalia OpenTelemetry/Langfuse sem torná-los obrigatórios.
 
 ## 7. Dados e contratos mínimos
 
