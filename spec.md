@@ -218,8 +218,22 @@ conversa; uma requisição sem resposta reutilizável não recebe entrada de cac
 Dados fornecidos pela LLM, texto de documento e IDs alegados pelo cliente não definem
 escopo ou permissão. Não usar similaridade, fingerprint ou threshold como autorização.
 
-Cache-aside: consultar primeiro a entrada exata; em miss, seguir caminho determinístico
-para dados estruturados/efeitos quando disponível ou Agent/RAG quando necessário;
+**Despacho por necessidade, não pipeline obrigatório.** Após validar identidade,
+autorização, finalidade, limites e contexto, o backend identifica contratos explícitos
+que já resolvem a tarefa com código, consulta estruturada ou API de domínio. Leitura
+dinâmica e ação **explicitamente estruturadas** seguem o serviço oficial sem Agent,
+embedding ou cache de respostas. Em linguagem livre, o Agent pode propor a tool;
+o efeito continua protegido pelo serviço, confirmação e idempotência, sem resposta
+de cache como prova de sucesso. Para FAQ elegível, consultar cache exato; somente
+seu miss pode considerar cache semântico se D-19 estiver aprovado e o benefício
+justificar o lookup.
+Sem hit válido, escolher a menor rota capaz de resolver a tarefa: serviço, busca de
+fontes/RAG ou geração/Agent. Uma regra de roteamento não concede permissão nem infere
+confirmação de escrita; ambiguidade relevante pede esclarecimento ou usa Agent dentro
+do budget. Não classificar toda mensagem com LLM por padrão.
+
+Cache-aside para FAQ elegível: consultar primeiro a entrada exata; em miss, seguir
+o caminho de serviço, Agent/RAG ou geração que a tarefa realmente exigir;
 somente uma resposta concluída, sustentada por fonte vigente e classificada como
 reutilizável pode ser gravada. Confirmação de reserva, dado volátil, resposta sem
 evidência e qualquer conteúdo pessoal/sensível ficam fora do cache compartilhado;
@@ -231,8 +245,10 @@ exigem invalidação/versionamento e revalidação no hit, inclusive sob corrida
 
 Busca semântica no **cache** é distinta de RAG: compara perguntas com respostas já
 avaliadas para reutilização; RAG recupera fontes autorizadas para compor resposta nova.
-Se D-19 aprovar experimento, a busca semântica começa apenas com conhecimento público
-não pessoal e ocorre após miss exato, autorização e reserva de budget para embedding.
+Se D-19 aprovar experimento, a busca semântica começa apenas com pergunta **e**
+conhecimento público não pessoais; entrada ambígua ou sensível não é enviada ao
+provider para otimizar cache. Ela ocorre após miss exato, autorização e reserva de
+budget para embedding.
 Seu threshold depende de dataset,
 modelo/versão, classe de conteúdo e custo medido; distância não é probabilidade de
 correção. Um false hit pode vazar ou desinformar e bloqueia promoção; um false miss
@@ -240,6 +256,24 @@ gera trabalho adicional, contabilizado. Não é obrigatório gerar embedding da 
 em todo request nem usar LLM para classificar intenção quando rota explícita ou regra
 determinística resolve o caso. Cache miss, timeout ou invalidação não liberam quota nem
 permitem ignorar o orçamento cumulativo.
+
+Similaridade de cosseno/distância apenas recupera **candidatos**. Antes de reutilizar,
+validar equivalência de intenção e dos parâmetros que mudam a resposta (inclusive
+negação, procedimento, clínica, prazo e versão), além de autorização e fonte atual.
+Se essa validação não for confiável ou custar mais que a geração evitada, tratar como
+miss. Hit semântico válido pode popular a chave do cache exato da pergunta atual,
+desde que a resposta original continue elegível e sua nova entrada herde escopo,
+permissões, versão e expiração **no máximo** iguais aos da origem; não renovar TTL nem
+transformar uma resposta restrita em pública por essa cópia.
+
+Se o cache semântico deu miss e RAG também requer embedding da mesma pergunta, avaliar
+reuso do vetor **na mesma execução** somente com modelo, dimensão, versão, preparo
+do texto, autorização e espaço vetorial compatíveis. Contabilizar a chamada realmente
+feita uma vez, sem esconder nova chamada quando o reuso não for possível. Sob misses
+concorrentes, limitar admissões e medir trabalho duplicado; coordenação por chave e
+escopo só é adotada se o ganho justificar contenção e complexidade. Espera tem prazo,
+revalida permissão/versão antes de servir e não segura lock durante efeito transacional.
+Falha de cache ou de coordenação não libera chamadas caras sem quotas e budget válidos.
 
 ### State temporário de agentes e conversas — detalhamento de RF-07
 

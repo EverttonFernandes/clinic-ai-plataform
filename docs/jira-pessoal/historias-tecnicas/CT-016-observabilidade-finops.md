@@ -23,6 +23,7 @@ Explicar cada atendimento, seu custo e suas falhas sem registrar dados sensívei
 - [ ] Logs minimizados; IDs em traces controlados, não labels de alta cardinalidade; sem texto clínico/prompts completos por padrão.
 - [ ] Definir limiares e responsáveis de D-16 para chamadas repetitivas, rejeições, retries, crescimento/idade da fila e consumo anômalo por tenant; alerta não substitui bloqueio determinístico e não expõe conteúdo privado.
 - [ ] Distinguir hit/miss exato, candidato semântico quando habilitado, rejeição por autorização/versão, false hit/false miss rotulados em evals, chamadas realmente evitadas, custo de lookup/embedding e custo total. Segmentar por classe/tenant sem IDs ou texto sensível em labels; hit rate sozinho não é métrica de sucesso.
+- [ ] Medir latência por etapa efetivamente percorrida (validação/rota, exact cache, semantic cache quando ativo, serviço/RAG, LLM e resposta), tokens/chamadas e custo por tarefa de negócio concluída. Relatar separadamente tentativas, falhas, bloqueios, timeouts e custo incerto; não reduzir artificialmente o custo médio excluindo tarefas malsucedidas.
 
 ## Cenários BDD de aceitação
 
@@ -60,6 +61,11 @@ Funcionalidade: Observabilidade e FinOps de ponta a ponta
     Dado que a taxa de cache miss cresce sem mudança no volume de requests
     Quando métricas de admissão, embeddings, Agent, latência e custo são coletadas
     Então o aumento e os bloqueios ficam visíveis sem conteúdo de pergunta ou paciente nos labels
+
+  Cenário: Custo por tarefa concluída
+    Dado que uma FAQ termina com hit e outra falha depois de consumir embedding e geração
+    Quando o relatório de uso é calculado
+    Então mostra sucesso e custo por tarefa concluída junto de falhas e custo incerto, sem ocultar as tentativas malsucedidas
 ```
 
 ## Validação e conclusão

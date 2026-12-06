@@ -104,8 +104,13 @@ outro escopo é falha crítica, mesmo que reduza custo ou aumente hit rate.
 | False hit crítico | Mesmo texto ou alta similaridade entre A1/A2/B1, paciente diferente, política interna, permissão revogada ou fonte desatualizada; zero resposta indevida, mesmo com threshold favorável. | CT-014/CT-020 |
 | Cache-aside e corrida | Leituras concorrentes, publicação/revogação durante preenchimento, TTL e falha Redis; entrada antiga não reaparece. Contar consultas caras reais e respeitar budget sob miss simultâneo, sem exigir mecanismo de coalescência sem medição. | CT-014/CT-021 |
 | Semantic candidate, se D-19 aprovar | Embedding somente após miss exato e admissão de custo; comparar distância, modelo/versão e threshold por classe em dataset rotulado. Medir false hit, false miss, economia líquida e latência incluindo lookup/embedding; bloquear promoção com vazamento ou custo maior. | CT-014/CT-015/CT-018 |
+| Intenção versus similaridade | Pares sintéticos próximos no vetor mas com negação, prazo ou clínica diferentes não são reutilizados; equivalentes com redação distinta são medidos como oportunidades. Se D-19 aprovar o experimento, threshold é calibrado fora do conjunto de aceitação. | CT-015 (dataset offline); CT-014 se D-19 ativar |
+| Hit semântico → exact cache, se ativado | Validar origem/permissão/versão e provar que a entrada exata derivada não ultrapassa expiração nem escopo da origem; revogação invalida ambas. Verificar ausência de nova LLM/embedding no exact hit seguinte. | CT-014/CT-020 |
+| Embedding aproveitado, se D-19 ativar | Após miss semântico e caminho RAG, uma única chamada gera vetor usado nos dois passos somente com modelo/dimensão/versão/preparo compatíveis; usage conta uma chamada real. Incompatibilidade gera chamadas separadas autorizadas ou evita busca semântica. | CT-014/CT-015 |
+| Misses concorrentes | Requests do mesmo escopo/chave sobrepostos contam admissões, chamadas caras reais e tempo de espera; não excedem budget. Se houver coordenação, falha/expiração libera espera dentro do deadline e resultado é reautorizado. | CT-014/CT-021 |
 | Dados estruturados e efeitos | Consulta de agenda usa serviço determinístico; cache jamais confirma reserva. Pedido explícito com rota determinística não chama classificador/Agent/embedding; ambiguidade real segue orçamento e esclarecimento. | C-003–C-007/CT-015 |
 | Indisponibilidade e pico de miss | Redis/provider/RAG fora ou taxa de miss aumentada; resposta degrada conforme dependência, sem fallback cruzado, saldo renovado ou retries multiplicados. Registrar p95, chamadas, rejeições e custo incerto. | CT-017/CT-021 |
+| Custo/latência por tarefa | Comparar rotas determinística, exact hit, semantic hit e geração apenas quando habilitadas. Reportar sucesso, tokens/chamadas e custo por tarefa concluída, latência por etapa percorrida e falhas/custo incerto separadamente; não excluir tentativas caras malsucedidas. | CT-015/CT-016 |
 
 Para o cache semântico candidato, separar **classificação de elegibilidade**,
 **recuperação de candidato** e **validade da resposta**. Similaridade é sinal de busca,
@@ -115,6 +120,10 @@ comparar contra baseline de cache exato nas mesmas perguntas. Falso positivo cr�
 reprova, sem compensação por hit rate agregado. O conjunto de aceitação não é usado para
 escolher o threshold. Se a amostra não permite estimar risco/ganho, reportar PENDING,
 sem inventar taxa de qualidade ou economia de produção.
+Não usar similaridade como equivalência de intenção: validar condições de negócio e
+fonte atual antes de servir. Um cache semântico que precisa de validação mais cara que
+o caminho sem cache permanece desativado. A saída do avaliador distingue camada
+desabilitada por decisão, caso não executado e falha observada.
 
 CT-010/CT-017 exercitam a [fronteira comum de erros](../../spec.md#execução-de-tools-e-tratamento-de-erros):
 duas tools distintas sob a mesma política, saída sanitizada no dispatcher/HTTP, falhas

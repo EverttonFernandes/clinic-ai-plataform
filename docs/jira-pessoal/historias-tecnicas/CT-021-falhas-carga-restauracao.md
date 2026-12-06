@@ -22,6 +22,7 @@ Medir comportamento sob disputa e falhas antes de aumentar instâncias ou public
 - [ ] Distinguir restart da API, perda/eviction de state e indisponibilidade/perda do Redis: continuidade somente com snapshot válido; perda informa limite, mantém efeitos/consumo e não libera replay. Se houver restauração de state, validar expiração, revogação e resultado transacional.
 - [ ] Identificar pontos únicos de falha e evidências faltantes sob D-05/D-15: réplicas de API e backup não provam HA das dependências. Medir retorno ao serviço e reconciliação; ensaio de failover só é obrigatório no ambiente/estratégia que o adotar.
 - [ ] Simular pico de cache misses e preenchimento concorrente durante troca de versão/revogação; medir carga adicional em Redis, RAG, provider e budget. Nenhuma escrita tardia ressuscita resposta obsoleta, e degradação não recorre a cache de outro escopo.
+- [ ] Comparar requests idênticos e autorizados que chegam simultaneamente com o processamento caro realmente realizado; admissões e budget limitam amplificação. Se D-19/CT-014 adotarem coordenação, testar prazo, queda do coordenador, reautorização do resultado e ausência de lock durante writes de domínio.
 
 ## Cenários BDD de aceitação
 
@@ -64,6 +65,11 @@ Funcionalidade: Falhas, carga, concorrência e restauração
     Dado que respostas estão expirando e a permissão de uma fonte é revogada
     Quando várias instâncias tentam regenerar a resposta ao mesmo tempo
     Então nenhuma serve ou repovoa conteúdo revogado e as chamadas caras respeitam limites agregados
+
+  Cenário: Miss concorrente não bloqueia indefinidamente
+    Dado que vários requests elegíveis disputam a mesma resposta e o primeiro processamento falha
+    Quando as demais solicitações atingem seu deadline ou retomam após a falha
+    Então recebem limite/erro ou processamento autorizado, sem saldo extra, espera infinita ou resposta antiga
 ```
 
 ## Validação e conclusão
